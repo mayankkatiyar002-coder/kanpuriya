@@ -2,23 +2,23 @@
 
 A 3D open-world action game set in Kanpur, Uttar Pradesh, that runs in the browser. Plain JavaScript and Three.js, no build step, no server code.
 
-Major roads, junctions, metro stations, the Ganga and 22 landmarks follow the city's real layout, shrunk about seven times. Metro stations use published coordinates; other junctions are placed by approximate latitude and longitude. Side streets, ordinary buildings, shop names, the story and its characters are invented. No Google Maps or Street View content is used.
+The game runs on the real, full-size Kanpur: 2,42,532 building footprints and 33,922 roads, one metre to a metre, streamed around the player. The story, police, shops, metro, landmarks and colleges all live in that one city. No Google Maps or Street View content is used.
+
+What is real: building positions and floor areas, streets and their names, the Ganga, the nine metro stations, and places named on signboards. What is invented: building heights, colours and shop names, the small shops that fill gaps along busy streets, the story and its characters. Big merged footprints are cut into house-size plots. Landmarks and campuses are simplified models placed beside the nearest suitable road to their true position.
 
 ## What you can do
-Ten-plus missions, 2,500 shops to walk into, a three-floor mall with escalators, nine metro stations and a train you can ride, autos, e-rickshaws, bikes, cars and boats, police, monsoon rain, power cuts, monkeys, paan, and an over of cricket at Green Park.
+Sixteen story missions, thousands of shops to walk into, a three-floor mall with escalators, nine metro stations and a train you can ride, a helicopter you can fly (CSJM University, IIT Kanpur, Phool Bagh), autos, e-rickshaws, bikes, cars and boats, police, monsoon rain, power cuts, monkeys, paan, and an over of cricket at Green Park.
 
 ## Campuses
 
 IIT Kanpur, CSJM University, HBTU East and HBTU West are open campuses with 35 buildings to enter: libraries, lecture halls, labs, hostels, canteens and auditoriums. There are 52 spots to find. Building names are real; where each block stands inside a campus is simplified.
 
-## Real-size Kanpur (every mapped building)
+## The map data
 
-The story city is shrunk seven times, so real houses cannot fit in it. The real-size map is a separate free-roam mode, one metre to a metre, that appears in the main menu once its data exists.
+`data/kanpur.js` holds the map. To refresh it, with real shop names, schools and railway lines added, run `python3 tools/get_real_kanpur.py` (Python 3.8+, no packages).
 
-- **On GitHub Pages:** the deploy workflow runs `tools/get_real_kanpur.py`, which downloads the data and builds `data/kanpur.js`. If the download fails, the game still deploys without this mode; see the "Fetch real buildings" step in the Actions log.
-- **On your computer:** run `python3 tools/get_real_kanpur.py` (Python 3.8+, no packages), then open the game.
-- Buildings come from Microsoft's open building footprints (CDLA Permissive 2.0). Roads, water and names come from OpenStreetMap (ODbL). Keep the credit line shown in the game.
-- Footprints are drawn as rectangles. Heights are guessed from floor area where the data has none. Colours, windows and trees are invented. This mode has no missions, shops, police or enterable buildings.
+- Buildings: Overture Maps (ODbL), with Microsoft building footprints (CDLA Permissive 2.0) as the fallback. Business names: Overture places (CDLA Permissive 2.0). Roads, water and names: OpenStreetMap (ODbL). Keep the credit line shown in the game.
+- Add `?small` to the address to play the older, compact city. The game also uses it if the map file is missing.
 
 ## Play locally
 Open `index.html`, or run `npx serve .` and visit the address it prints.
@@ -45,7 +45,9 @@ The folder is a static site. Any of these works:
 | `js/inside.js` | Shop interiors, stock, outfits, Z Square mall |
 | `js/life.js` | Street talk, animals, weather, power cuts, metro ride, cricket, rutba |
 | `js/campus.js` | The four campuses, their interiors, students |
-| `js/real.js` | Real-size map mode |
+| `js/boot.js`, `js/realmap.js` | Load the real map, build its road graph and metro line |
+| `js/tiles.js` | Streams the city around the player, detailed up close |
+| `js/fly.js` | The helicopter |
 | `tools/get_real_kanpur.py` | Downloads open building and road data |
 | `js/post.js` | Bloom, colour, speed blur |
 | `js/audio.js` | Engine, effects and radio, all synthesised |

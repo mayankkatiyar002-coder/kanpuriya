@@ -172,8 +172,8 @@ function stepCar(c, dt) {
     if (c.hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 9 * dt); if (!thr) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (t.boat ? 1.5 : 2.4) * dt); vf *= 1 - .02 * dt;
     const off = !t.boat && !onRoad(c.x, c.z, 1.5) && !inBridge(c.x, c.z) && ground(c.x, c.z) !== null; if (off && Math.abs(vf) > 17) vf *= 1 - .45 * dt;
     const grip = t.grip * (c.hb ? .22 : 1) * (off ? .7 : 1), keep = Math.exp(-grip * dt), lost = Math.abs(vl) * (1 - keep); vl *= keep; vf += Math.sign(vf) * lost * .32;
-    const lat = t.boat ? 13 : c.hb ? 24 : 9 + t.grip * 1.4, st = c.steer * .62 / (1 + Math.abs(vf) * .03), yr = clamp(vf * Math.tan(st) / (t.wb * 2 || 2.6), -lat / Math.max(1, Math.abs(vf)), lat / Math.max(1, Math.abs(vf)));
-    c.yr = damp(c.yr || 0, yr * (t.boat ? clamp(Math.abs(vf) / 6, 0, 1) : 1), 14, dt); c.yaw += (c.yr + c.spin) * dt; c.spin *= Math.exp(-4 * dt); c.slip = Math.abs(vl);
+    const lat = t.boat ? 13 : c.hb ? 24 : t.bike ? 10.5 : 9 + t.grip * 1.4, st = c.steer * .62 / (1 + Math.abs(vf) * .03), yr = clamp(vf * Math.tan(st) / (t.wb * 2 || 2.6), -lat / Math.max(1, Math.abs(vf)), lat / Math.max(1, Math.abs(vf)));
+    c.yr = damp(c.yr || 0, yr * (t.boat ? clamp(Math.abs(vf) / 6, 0, 1) : 1), t.bike ? 7 : 14, dt); c.yaw += (c.yr + c.spin) * dt; c.spin *= Math.exp(-4 * dt); c.slip = Math.abs(vl);
     c.vx = fx * vf + fz * vl; c.vz = fz * vf - fx * vl;
   } else { c.yaw += c.spin * dt; c.slip = 0; }
   c.vf = vf; const px = c.x, pz = c.z; c.x += c.vx * dt; c.z += c.vz * dt;
@@ -188,7 +188,7 @@ function stepCar(c, dt) {
     else { const rate = (g - c.y) / dt; c.vy = Math.abs(rate) < 25 && rate > 1.2 ? Math.min(rate, 11) : 0; c.y = g > c.y ? damp(c.y, g, 45, dt) : g < c.y - .2 ? c.y : damp(c.y, g, 25, dt); if (c.air) c.air = 0; }
     const f = ground(c.x + fx * t.len * .35, c.z + fz * t.len * .35, c.y), b = ground(c.x - fx * t.len * .35, c.z - fz * t.len * .35, c.y); c.pitch = damp(c.pitch, c.air > .05 ? clamp(-c.vy * .03, -.3, .4) : f === null || b === null ? 0 : -Math.atan2(clamp(f - b, -2.5, 2.5), t.len * .7), 11, dt);
   }
-  c.roll = damp(c.roll, t.bike ? -(c.yr || 0) * clamp(Math.abs(vf) * .045, 0, .55) : t.boat ? -(c.yr || 0) * .16 : (c.yr || 0) * clamp(vf * .006, -.09, .09), 8, dt); c.wheel += vf * dt / (t.wr || 1);
+  c.roll = damp(c.roll, t.bike ? -clamp(Math.atan((c.yr || 0) * vf / 9.8) * .72, -.5, .5) : t.boat ? -(c.yr || 0) * .16 : (c.yr || 0) * clamp(vf * .006, -.09, .09), t.bike ? 6 : 8, dt); c.wheel += vf * dt / (t.wr || 1);
   /* Buildings and trunks */
   const r = t.wid * .52, o = t.len / 2 - r; for (const s of t.bike ? [0] : [1, -1]) {
     const q = { x: c.x + fx * o * s, z: c.z + fz * o * s }, qx = q.x, qz = q.z; collide(q, r, c.y, (nx, nz) => {

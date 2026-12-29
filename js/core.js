@@ -1,3 +1,4 @@
+const RDK = !!KNP; // the real map keeps its own save
 /* Kanpur - core: maths, saving, input */
 const T = THREE, TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -12,9 +13,9 @@ function seeded(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math
 const $ = id => document.getElementById(id);
 const inr = n => '₹' + (Math.round(n) * 10).toLocaleString('en-IN');
 const store = {
-  get(k) { try { return JSON.parse(localStorage.getItem('kanpuriya:' + k)); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem('kanpuriya:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
-  del(k) { try { localStorage.removeItem('kanpuriya:' + k); } catch (e) { } }
+  get(k) { try { return JSON.parse(localStorage.getItem('kanpuriya:' + (RDK ? 'r:' : '') + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('kanpuriya:' + (RDK ? 'r:' : '') + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem('kanpuriya:' + (RDK ? 'r:' : '') + k); } catch (e) { } }
 };
 
 /* ---------- Input: keyboard, mouse, touch and gamepad feed one state ---------- */
