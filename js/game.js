@@ -4,7 +4,7 @@ const WPN = {
   pistol: { name: 'Katta pistol', dmg: 22, rate: .24, range: 70, spread: .012, mag: 40, price: 150, sfx: 'pistol' }, smg: { name: 'Submachine gun', dmg: 12, rate: .085, range: 55, spread: .035, mag: 120, price: 450, auto: true, sfx: 'smg' },
   shotgun: { name: 'Shotgun', dmg: 13, rate: .85, range: 26, spread: .085, pellets: 8, mag: 24, price: 600, long: true, sfx: 'shotgun' }, rifle: { name: 'Assault rifle', dmg: 26, rate: .12, range: 95, spread: .016, mag: 90, price: 1500, auto: true, long: true, sfx: 'smg' }
 };
-const WORDER = Object.keys(WPN), STARS = [0, 8, 34, 80, 150, 240], stars = () => { let s = 0; for (let k = 1; k < 6; k++) if (G.heat >= STARS[k]) s = k; return s; };
+const WORDER = Object.keys(WPN), STARS = [0, 8, 34, 80, 150, 240, 330], stars = () => { let s = 0; for (let k = 1; k < 7; k++) if (G.heat >= STARS[k]) s = k; return s; };
 function addHeat(n) {
   if (G.mode !== 'play' || G.noHeat) return; const a = stars(); G.heat = Math.min(290, G.heat + n); if (!a && G.heat < 8 && n >= 5) G.heat = 8; G.seen = G.time; if (stars() > a) sfx('star');
 }
@@ -136,7 +136,7 @@ function populate(dt) {
   let parked = 0; for (const s of W.spots) { const d = dist(s, p); if (d < 120 && !s.car && !(s.cool > G.time) && d > (G.warm ? 12 : 45) && offscreen(s.x, s.z, G.warm ? 0 : 45) && clearAt(s.x, s.z, 5.5) && parked++ < 4) s.car = makeCar(Math.random() < .3 ? 'bike' : Math.random() < .3 ? pick(['taxi', 'toto']) : parkedType(), s.x, s.z, s.yaw, { spot: s }); }
   const walkers = G.people.filter(h => h.type === 'ped' && !h.car).length; if (walkers < (G.low ? 14 : 26)) for (let k = 0; k < 6; k++) { const a = rand(TAU), r = rand(G.warm ? 10 : 45, 82), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, g = ground(x, z); if (g === null || g < 0 || onRoad(x, z) || !onRoad(x, z, 7) || inBridge(x, z) || !offscreen(x, z, G.warm ? 0 : 48)) continue; let bad = false; collide({ x, z }, .5, 0, () => bad = true); if (bad) continue; const h = makePerson(x, z, { brave: Math.random() < .2 }); if (Math.random() < .16) { h.st = 'idle'; h.t = 1e9; if (h.phone && Math.random() < .5) h.talk = true; } }
   /* Police response */
-  const s = stars(), units = G.cars.filter(c => c.t.police && c.hp > 0 && (c.ai && c.ai.kind === 'hunt')).length, want = [0, 1, 3, 4, 6, 8][s]; if (s) { for (const c of G.cars) if (c.t.police && c.driver && c.driver !== p && c.ai && c.ai.kind === 'traffic' && dist(c, p) < 130) { c.ai.kind = 'hunt'; c.ai.lane = null; c.ai.fT = 0; } if (units < want && !G.noCops) spawnOnRoad(s >= 4 && Math.random() < .5 ? 'tactical' : 'police', 'hunt', 60, 170); }
+  const s = stars(), units = G.cars.filter(c => c.t.police && c.hp > 0 && (c.ai && c.ai.kind === 'hunt')).length, want = [0, 1, 3, 4, 6, 8, 10][s]; if (s) { for (const c of G.cars) if (c.t.police && c.driver && c.driver !== p && c.ai && c.ai.kind === 'traffic' && dist(c, p) < 130) { c.ai.kind = 'hunt'; c.ai.lane = null; c.ai.fT = 0; } if (units < want && !G.noCops) spawnOnRoad(s >= 4 && Math.random() < (s > 5 ? .85 : .5) ? 'tactical' : 'police', 'hunt', 60, 170); }
 }
 function police(dt) {
   const s = stars(), p = G.player; if (!s) { G.bust = 0; G.heat = Math.max(0, G.heat - dt * .4); return; } G.seeT = (G.seeT || 0) - dt; if (G.seeT <= 0) { G.seeT = .5; for (const h of G.people) if (h.type === 'cop' && !h.dead && dist(h, p) < 62 && canSee(h, p)) { G.seen = G.time; break; } if (heli.on && dist(heli, p) < 60 && G.time % 6 < 2) G.seen = G.time; }

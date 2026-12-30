@@ -12,7 +12,7 @@ function step(dt) {
   G.time += dt; G.dt = dt; const menu = G.mode === 'menu'; if (!menu || G.set.clock) { const h = G.hour; G.hour = (G.hour + dt / 60) % 24; if (G.hour < h && G.mode === 'play') newDay(); G.prog.stats.time += dt; } if (G.warm) G.warm = Math.max(0, G.warm - dt);
   if (G.mode === 'over') { G.overT -= dt; if (G.overT <= 0) respawn(); } if (!menu) { stepPlayer(dt); stepMission(dt); if (G.mode === 'play') police(dt); } populate(dt); const p = G.player;
   for (const c of G.cars) { if (c.ai && c.driver !== p) stepDriver(c, dt); else if (!c.driver) { c.thr = 0; } stepCar(c, dt); if (c.hp > 0 && c.hp < c.max * .35 && Math.random() < dt * 9) puff(c.x + Math.sin(c.yaw) * c.t.len * .35, c.y + 1.1, c.z + Math.cos(c.yaw) * c.t.len * .35, 'smoke'); if (c.hp <= 0 && c.hp > -900) { if (Math.random() < dt * 28) puff(c.x + Math.sin(c.yaw) * c.t.len * .3, c.y + 1, c.z + Math.cos(c.yaw) * c.t.len * .3, 'fire'); c.fuse = (c.fuse || 0) - dt; if (c.fuse <= 0) { c.hp = -999; c.boomT = G.time; const by = c.hitBy; explode(c.x, c.y, c.z, by); if (by === p && c.driver !== p) { addHeat(c.t.police ? 25 : c.squad ? 0 : 8); } for (const h of G.people) if (h.car === c) { if (h === p) { leaveCar(p, c); hurt(p, 200); } else { h.dead = G.time; h.gone = !h.keep; h.car = null; h.y = -20; } } c.driver = null; c.vy = 5; c.y += .15; } } }
-  carPairs(); for (const h of G.people) stepPerson(h, dt); if (!menu) { stepPickups2 = true; } stepHeli(dt); stepTrain(dt); stepWeather(dt); if (!menu) { stepCampus(dt); flyPrompt(); } if (!menu) stepChatter(dt);
+  carPairs(); for (const h of G.people) stepPerson(h, dt); if (!menu) { stepPickups2 = true; } stepHeli(dt); stepTrain(dt); stepWeather(dt); if (!menu) { stepCampus(dt); flyPrompt(); if (G.mode === 'play') stepDuo(dt); } if (!menu) stepChatter(dt);
 }
 let stepPickups2 = false;
 /* ---------- Camera ---------- */
@@ -40,12 +40,12 @@ function frame(now) {
   if (!G.manual) requestAnimationFrame(frame); const raw = Math.min(.25, (now - last) / 1000 || .016); last = now; tick(raw);
 }
 function tick(raw) {
-  const dt = Math.min(raw, .066), run = G.mode === 'play' || G.mode === 'menu' || G.mode === 'over'; if (hit('Escape') || hit('KeyP') || hit('KeyM')) { if (G.mode === 'play') ui.pause(); else if (G.mode === 'pause' || G.mode === 'shop') ui.resume(); }
-  if (run) { const n = Math.ceil(dt / .022); for (let k = 0; k < n; k++) step(dt / n); stepFx(dt); } if (run) stepTiles(G.mode === 'menu' ? L('jk', 0, 6) : null, dt); if (run || G.mode === 'shop') stepCamera(run ? dt : 0); if (G.mode === 'shop') { stepPickups2 = false; } if (run || !G.stillDrawn) draw(run ? dt : 0); G.stillDrawn = !run; if (G.mode !== 'menu') ui.hud(dt); stepAudio(dt);
+  const dt = Math.min(raw, .066), run = G.mode === 'play' || G.mode === 'menu' || G.mode === 'over', sd = dt * stepFocus(dt); if (hit('Tab') && G.mode === 'play') phone(); if (hit('Escape') || hit('KeyP') || hit('KeyM')) { if (G.mode === 'play') ui.pause(); else if (G.mode === 'pause' || G.mode === 'shop') ui.resume(); }
+  if (run) { const n = Math.ceil(dt / .022); for (let k = 0; k < n; k++) step(sd / n); stepFx(sd); } if (run) stepTiles(G.mode === 'menu' ? L('jk', 0, 6) : null, dt); if (run || G.mode === 'shop') stepCamera(run ? dt : 0); if (G.mode === 'shop') { stepPickups2 = false; } if (run || !G.stillDrawn) { draw(run ? sd : 0); if (G.snap) { G.snap = false; snapShot(); } } G.stillDrawn = !run; if (G.mode !== 'menu') ui.hud(dt); stepAudio(dt);
   if (G.mode === 'play') { saveT += dt; if (saveT > 25 && !M.active) { saveT = 0; save(); } } if (G.set.quality === 'auto' && run && !document.hidden && !G.manual) { slow = lerp(slow || raw, raw, .03); slowT += raw; if (slowT > 5 && slow > 1 / 36 && qual > 0) { qual--; slowT = 0; slow = 0; applyQuality(); } }
 }
-(async () => {
+async function startGame() {
   try { await Promise.race([Promise.all([document.fonts.load('700 48px "Baloo 2"', 'कानपुर KANPUR'), document.fonts.load('600 18px "Baloo 2"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
   await new Promise(r => setTimeout(r, 30));
   try { init(); if (location.search.includes('manual')) G.manual = true; requestAnimationFrame(frame); } catch (e) { console.error(e); $('load').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser, or try another device.'; }
-})();
+}

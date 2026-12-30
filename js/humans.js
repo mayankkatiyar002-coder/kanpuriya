@@ -1,6 +1,6 @@
 /* Kanpur - realistic people. Skinned models and captured motion come from humans-data.js; poses such as aiming and driving are layered on top. */
 const HU = { ready: false, pool: {}, clips: {}, n: 22 };
-const PED_M = ['m2', 'm8', 'm10', 'm14', 'kurta', 'm6', 'kurta', 'm2', 'm8', 'm6'], PED_F = ['f3', 'f5', 'dup', 'f9', 'suit', 'suit', 'dup'];
+const PED_M = ['m2', 'm8', 'm10', 'm14', 'kurta', 'm6', 'kurta', 'm20', 'm13', 'm17', 'work', 'm20'], PED_F = ['f3', 'f5', 'dup', 'f9', 'suit', 'f10', 'dup', 'f10', 'f11'];
 const [PEL, SP0, SP1, SP2, NEK, HED, LCL, LUA, LFA, LHA, RCL, RUA, RFA, RHA, LTH, LCA, LFT, LTO, RTH, RCA, RFT, RTO] = Array.from({ length: 22 }, (_, i) => i);
 function onHumans() { if (typeof G !== 'undefined' && G.sceneReady) loadHumans(); }
 function loadHumans() {
@@ -9,10 +9,34 @@ function loadHumans() {
   for (const id in D.av) {
     const a = D.av[id], g = new T.BufferGeometry(), p = dec(a.p, Int16Array), P2 = new Float32Array(p.length); for (let k = 0; k < p.length; k++) P2[k] = p[k] / 12000; g.setAttribute('position', new T.BufferAttribute(P2, 3)); g.setAttribute('normal', new T.BufferAttribute(dec(a.nr, Int8Array), 3, true)); g.setAttribute('uv', new T.BufferAttribute(dec(a.uv, Uint16Array), 2, true)); g.setAttribute('skinIndex', new T.BufferAttribute(dec(a.si, Uint8Array), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(dec(a.sw, Uint8Array), 4, true)); g.setIndex(new T.BufferAttribute(dec(a.ix, Uint16Array), 1));
     const bq = a.bind.map(b => new T.Quaternion(b[3], b[4], b[5], b[6])), bp = a.bind.map(b => new T.Vector3(b[0], b[1], b[2])), inv = a.bind.map((b, i) => new T.Matrix4().compose(bp[i], bq[i], new T.Vector3(1, 1, 1)).invert()), off = a.bind.map((b, i) => D.par[i] < 0 ? bp[i].clone() : bp[i].clone().sub(bp[D.par[i]]).applyQuaternion(bq[D.par[i]].clone().invert()));
-    const mats = a.tex.map(t => { const m = new T.MeshStandardMaterial({ roughness: .78, metalness: 0, alphaTest: .4, side: T.DoubleSide }), im = new Image(); im.onload = () => { const x = new T.Texture(im); x.colorSpace = T.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; x.generateMipmaps = true; x.needsUpdate = true; m.map = x; m.needsUpdate = true; m.ok = true; }; im.src = 'data:image/webp;base64,' + t; return m; });
-    HU.av[id] = { g, inv, off, mats, hip: bp[0].y, bq }; HU.pool[id] = [];
+    const nt = new T.Texture(), ni = new Image(); nt.flipY = false; nt.anisotropy = 4; ni.onload = () => { nt.image = ni; nt.needsUpdate = true; }; ni.src = 'data:image/webp;base64,' + a.nm;
+    const mats = a.tex.map(t => { const m = skinMat(nt), im = new Image(); im.onload = () => { const x = new T.Texture(im); x.colorSpace = T.SRGBColorSpace; x.flipY = false; x.anisotropy = 4; x.generateMipmaps = true; x.needsUpdate = true; m.map = x; m.needsUpdate = true; m.ok = true; }; im.src = 'data:image/webp;base64,' + t; return m; });
+    HU.av[id] = { g, inv, off, mats, hip: bp[0].y, bq, bi: bq.map((q, i) => (D.par[i] < 0 ? new T.Quaternion() : bq[D.par[i]].clone().invert())), ax: [LHA, RHA].map((n, k) => { const d = bp[k ? 34 : 32].clone().sub(bp[k ? 33 : 31]).normalize(), pn = new T.Vector3(k ? 1 : -1, -.9, 0); pn.addScaledVector(d, -pn.dot(d)).normalize(); return new T.Vector3().crossVectors(d, pn).normalize(); }) }; HU.pool[id] = [];
   } window.HUMANS = null; HU.ready = true;
 }
+/* Skin and cloth: normal maps, softer light through skin, a rim of sky light */
+function skinMat(nm) {
+  const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0, alphaTest: .38, side: T.DoubleSide, normalMap: nm, normalScale: new T.Vector2(.9, -.9) }); m.alphaToCoverage = true;
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    vec3 dc=diffuseColor.rgb;float mx=max(dc.r,max(dc.g,dc.b)),sk=0.;
+    #ifdef USE_MAP
+    sk=smoothstep(.12,.3,(dc.r-dc.b)/max(mx,.02))*smoothstep(.02,.1,dc.r-dc.g*.98)*step(.6667,vMapUv.x)*step(vMapUv.y,.5);
+    #endif
+    roughnessFactor=mix(roughnessFactor,.52,sk);diffuseColor.rgb=mix(dc,vec3(dot(dc,vec3(.35,.5,.15))),sk*.2);`).replace('#include <opaque_fragment>', `
+    #if NUM_DIR_LIGHTS > 0
+    float nl=dot(normal,directionalLights[0].direction);outgoingLight+=dc*vec3(1.,.3,.16)*sk*directionalLights[0].color*.045*(smoothstep(-.45,.1,nl)-smoothstep(.0,.55,nl));
+    #endif
+    float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);outgoingLight+=rim*(dc*.7+.06)*hemisphereLights[0].skyColor*.35;
+    #include <opaque_fragment>`); }; return m;
+}
+/* Blinks, glances, speech, brows and fingers sit on top of the body motion */
+const FQ = new T.Quaternion(), FE = new T.Euler();
+function drawFace(h, r, A, dt) {
+  const B = r.bones, put = (i, rx, ry = 0, rz = 0, dx = 0, dy = 0, dz = 0) => { FQ.setFromEuler(FE.set(rx, ry, rz)); B[i].quaternion.copy(A.bi[i]).multiply(FQ).multiply(A.bq[i]); B[i].position.copy(V1.set(dx, dy, dz).applyQuaternion(A.bi[i])).add(A.off[i]); }, f = r.face || (r.face = { b: rand(1, 4), gx: 0, gy: 0, gt: 0, j: 0 }), say = h.saying > G.time || h.talk && !(h.saying === 0);
+  f.b -= dt; if (f.b < -.16) f.b = rand(1.6, 5.2); const bl = f.b < 0 ? Math.sin(-f.b / .16 * Math.PI) : 0; f.gt -= dt; if (f.gt < 0) { f.gt = rand(.6, 2.6); f.tx = rand(-.16, .16); f.ty = rand(-.05, .05); } f.gx = damp(f.gx, f.tx || 0, 22, dt); f.gy = damp(f.gy, f.ty || 0, 22, dt); const T2 = G.time * 9 + r.t * 3, j = say ? clamp(.045 + Math.sin(T2) * .05 + Math.sin(T2 * 1.7 + 1) * .045 + Math.sin(T2 * .43) * .03, 0, .13) : 0; f.j = damp(f.j, j, 26, dt); const mad = h.st === 'fight' || h.aimT > 0 || CINE.spk === h && CINE.mad, fear = h.st === 'flee' || h.st === 'hands', smile = mad || fear ? 0 : say ? .35 : h.smile ? 1 : .25;
+  put(22, f.j + (fear ? .14 : 0) + (mad && !say ? .02 : 0)); for (const s of [0, 1]) { const g = s ? -1 : 1; put(23 + s, 0, 0, 0, 0, -.0075 * bl - (mad ? .0016 : 0) + (fear ? .0012 : 0), 0); put(25 + s, f.gy, f.gx, 0); put(27 + s, 0, 0, 0, g * (smile * .003 - f.j * .008), smile * .0036 - (mad ? .003 : 0), -smile * .001); put(29 + s, 0, 0, 0, mad ? -g * .002 : 0, mad ? -.0042 : fear ? .005 : say ? Math.sin(T2 * .21) * .002 : 0, 0); }
+}
+function drawHands(h, r, A, armed) { const g = h.car && !h.passenger ? 1.05 : armed ? 1.15 : h.st === 'fight' || h.melee > 0 ? 1.35 : h.phone || h.st === 'text' ? .8 : h.st === 'hands' ? .05 : h.spd > 4 ? .9 : .32; r.grip = damp(r.grip ?? g, g, 10, .03); for (const s of [0, 1]) for (const [i, k] of [[31 + s * 2, .75], [32 + s * 2, 1.1]]) { let v = r.grip * k; if (s === 0 && armed && !(h.wpn && WPN[h.wpn].long) && !h.aimT) v = .3 * k; FQ.setFromAxisAngle(A.ax[s], v); r.bones[i].quaternion.copy(A.bi[i]).multiply(FQ).multiply(A.bq[i]); } }
 function rigFor(h) {
   const a = HU.av[h.av]; if (!a) return null; if (h.rig && h.rig.id === h.av) return h.rig; const pool = HU.pool[h.av]; let r = pool.find(q => !q.h || q.h.rig !== q || q.idle > 3); if (!r) { if (pool.length > 14) return null; const bones = a.off.map(o => { const b = new T.Bone(); b.position.copy(o); return b; }); bones.forEach((b, i) => { if (HU.par[i] >= 0) bones[HU.par[i]].add(b); }); const m = new T.SkinnedMesh(a.g, a.mats[0]); m.add(bones[0]); m.bind(new T.Skeleton(bones, a.inv), new T.Matrix4()); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; m.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 1.9); m.frustumCulled = true; W.scene.add(m); r = { id: h.av, m, bones, idle: 0, q: new Float32Array(88), g: Array.from({ length: 22 }, () => new T.Quaternion()), l: Array.from({ length: 22 }, () => new T.Quaternion()), snap: Array.from({ length: 22 }, () => new T.Quaternion()) }; pool.push(r); }
   if (r.h) r.h.rig = null; r.h = h; h.rig = r; r.clip = null; r.bl = 1; r.t = rand(9); r.fade = 0; r.m.material = a.mats[(h.tex || 0) % a.mats.length]; return r;
@@ -20,7 +44,7 @@ function rigFor(h) {
 const Q1 = new T.Quaternion(), Q2 = new T.Quaternion(), V1 = new T.Vector3(), V3 = new T.Vector3(), HB = new T.Matrix4(), UPV = new T.Vector3(0, 1, 0);
 function drawHuman(h, dt) {
   const r = rigFor(h); if (!r || !r.m.material.ok) return false; const A2 = HU.av[h.av], c = h.car, fem = h.fem, sp = h.spd, lie = h.lie || 0, bike = c && c.t.bike; r.idle = 0; r.m.visible = true;
-  let name = c || h.sit ? 'sit' : h.swim ? 'idleM' : lie > .3 ? 'idleM' : sp < .35 ? (h.talk ? (fem ? 'talkF' : 'talkM') : h.phone ? 'phone' : h.st === 'look' ? 'look' : fem ? 'idleF' : 'idleM') : sp < 2.9 ? (fem ? 'walkF' : 'walkM') : sp > 6 && !fem ? 'sprint' : fem ? 'runF' : 'runM'; const K = HU.clips[name];
+  const scn = CINE.on && (h === G.player || h === CINE.spk || G.scene && G.scene.at === h || h === DUO.h), spk = scn && h.saying > G.time; let name = c || h.sit ? 'sit' : h.swim ? 'idleM' : lie > .3 ? 'idleM' : sp < .35 ? (h.st === 'cheer' ? (fem ? 'cheerF' : 'cheerM') : h.st === 'crouch' ? (fem ? 'crouchF' : 'crouchM') : spk ? (CINE.mad ? (fem ? 'angryF' : 'angryM') : fem ? 'talkF' : 'talkM') : scn ? (fem ? 'listenF' : 'listenM') : h.talk ? (fem ? 'talkF' : 'talkM') : h.phone ? (h.fall > 0 ? 'text' : 'phone') : h.st === 'look' ? 'look' : fem ? 'idleF' : 'idleM') : sp < 2.9 ? (h === G.player || h === DUO.h ? (fem ? 'coolF' : 'coolM') : fem ? 'walkF' : 'walkM') : sp > 6 && !fem ? 'sprint' : fem ? 'runF' : 'runM'; const K = HU.clips[name];
   if (r.clip !== name) { for (let i = 0; i < 22; i++) r.snap[i].copy(r.l[i]); r.fade = r.clip ? 1 : 0; r.hs = r.hy; r.clip = name; } r.fade = Math.max(0, r.fade - dt * 5.5);
   if (K.d > .5) r.t += clamp(sp / K.d * (K.f / 30) * .97, .3, 2.2) * dt; else r.t += dt * (h.talk ? 1.1 : 1); const far = hyp(h.x - G.cam.x, h.z - G.cam.z); r.skip = (r.skip || 0) + 1; const full = far < 45 || r.skip % (far < 80 ? 2 : 4) === 0 || r.fade > .8;
   /* Root */
@@ -40,7 +64,7 @@ function drawHuman(h, dt) {
   else if (h.melee > 0) { const k = Math.sin(clamp(h.melee / .3, 0, 1) * Math.PI), s = h.jab && h.wpn !== 'bat' ? 1 : -1; arm(s, [.12, lerp(-.75, .05, k), lerp(-.1, 1, k)], [lerp(.05, -.15, k), lerp(.35, .1, k), 1]); arm(-s, [.3, -.75, .3], [-.35, .55, .75]); }
   else if (h.st === 'fight') { arm(1, [.3, -.75, .35], [-.3, .6, .75], .9); arm(-1, [.3, -.75, .35], [-.3, .6, .75], .9); }
   else if (long) { arm(-1, [.3, -.85, .1], [-.55, -.1, .75], .9); arm(1, [.25, -.8, .4], [-.7, .1, .55], .9); }
-  for (let i = 0; i < 22; i++) r.bones[i].quaternion.copy(l[i]);
+  for (let i = 0; i < 22; i++) r.bones[i].quaternion.copy(l[i]); if (far < 30) { if (far < 14) drawFace(h, r, A2, dt); drawHands(h, r, A2, armed); }
   /* Weapon in the right hand */
   if (armed && !c && !h.swim) { let i = RHA; const P2 = V3.set(0, hy, 0), chain = []; while (i > 0) { chain.push(i); i = HU.par[i]; } for (const n of chain.reverse()) P2.add(V1.copy(A2.off[n]).applyQuaternion(g[HU.par[n]])); const aiming = h.aimT > 0, d = aiming ? V1.set(0, Math.sin(h.aim || 0), Math.cos(h.aim || 0)) : long ? V1.set(.55, .35, .6).normalize() : V1.copy(A2.off[RHA]).normalize().applyQuaternion(g[RFA]); const X = new T.Vector3().crossVectors(UPV, d); if (X.lengthSq() < .01) X.set(1, 0, 0); X.normalize(); const Y = new T.Vector3().crossVectors(d, X); HB.makeBasis(X, Y, d); HB.setPosition(P2.x + d.x * .08, P2.y + d.y * .08, P2.z + d.z * .08); HM3.multiplyMatrices(r.m.matrix, HB); (h.wpn === 'bat' ? P.bat : long ? P.long : P.gun).add(HM3, '#ffffff'); }
   return true;

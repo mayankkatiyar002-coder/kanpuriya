@@ -13,6 +13,16 @@ Sixteen story missions, thousands of shops to walk into, a three-floor mall with
 
 IIT Kanpur, CSJM University, HBTU East and HBTU West are open campuses with 35 buildings to enter: libraries, lecture halls, labs, hostels, canteens and auditoriums. There are 52 spots to find. Building names are real; where each block stands inside a campus is simplified.
 
+## Two leads and a city that notices
+
+Play as Raghu or his sister Gauri (B), or call the other one to walk, ride and fight beside you. Crimes need a witness: someone has to see it and phone the police, who then look for the clothes or vehicle that were seen. Change either to slip away. There are six wanted stars, slow motion (C), a phone with the Adda feed and a camera (Tab, V), a photo tour of every landmark, and random street encounters.
+
+## Act 2, faces and light
+
+After Dhanraj, six more chapters are played as both Raghu and Gauri, with changes of lead in the middle of a job, stealth, a truck convoy, a river chase in a storm and choices that change how things end. People have moving faces and hands. High graphics adds contact shadows, wet-road reflections, sun shafts and depth of field; Medium and Low switch these off step by step.
+
+`js/look.js` holds the vehicle bodies, sky and story camera, `js/post.js` the picture effects, `js/act2.js` the new chapters.
+
 ## The map data
 
 `data/kanpur.js` holds the map. To refresh it, with real shop names, schools and railway lines added, run `python3 tools/get_real_kanpur.py` (Python 3.8+, no packages).
